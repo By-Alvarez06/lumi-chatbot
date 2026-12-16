@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>%APP_TITLE% · Tu asistente con IA</title>
+  <meta name="description" content="%APP_TITLE% es un asistente con inteligencia artificial que responde tus preguntas al instante, con explicaciones claras." />
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/landing.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <img src="/logo.svg" alt="" width="32" height="32" />
+        <span>%APP_TITLE%</span>
+      </a>
+      <nav class="nav-links" aria-label="Principal">
+        <a class="nav-link" href="#funciones">Funciones</a>
+        <a class="nav-link" href="#como-funciona">Cómo funciona</a>
+        <a class="btn btn-primary btn-sm" href="/chat">Abrir chat</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ---------- Portada ---------- -->
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="pulse" aria-hidden="true"></span> Asistente con inteligencia artificial</p>
+          <h1>Conoce a <span class="grad">%APP_TITLE%</span>, el asistente que te responde al instante</h1>
+          <p class="lead">
+            Escribe tu pregunta como se la harías a una persona. %APP_TITLE% te contesta en
+            segundos, con explicaciones claras y, cuando hace falta, con listas, tablas o código.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary btn-lg" href="/chat">Empezar a chatear <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost btn-lg" href="#como-funciona">Ver cómo funciona</a>
+          </div>
+          <p class="fineprint">Sin registro · Funciona en cualquier dispositivo</p>
+        </div>
+
+        <!-- Vista previa decorativa del chat -->
+        <div class="demo" aria-hidden="true">
+          <div class="demo-window">
+            <div class="demo-bar">
+              <img src="/logo.svg" alt="" width="28" height="28" />
+              <div>
+                <strong>%APP_TITLE%</strong>
+                <span class="demo-status"><i></i> En línea</span>
+              </div>
+            </div>
+            <div class="demo-body">
+              <div class="d-msg d-user">¿Qué puedes hacer por mí?</div>
+              <div class="d-slot">
+                <div class="d-msg d-bot d-typing"><span></span><span></span><span></span></div>
+                <div class="d-msg d-bot d-answer">
+                  <p>¡Hola! Soy %APP_TITLE%. Puedo ayudarte a:</p>
+                  <ul>
+                    <li>Resolver dudas paso a paso</li>
+                    <li>Resumir o redactar textos</li>
+                    <li>Darte ideas cuando te atasques</li>
+                  </ul>
+                  <p>¿Por dónde empezamos?</p>
+                </div>
+              </div>
+            </div>
+            <div class="demo-input">
+              <span>Escribe un mensaje…</span>
+              <span class="demo-send">➤</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- Funciones ---------- -->
+    <section class="section" id="funciones">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Funciones</p>
+          <h2>Hablar con la IA, sin complicaciones</h2>
+          <p class="section-lead">Todo lo que necesitas para conseguir buenas respuestas, nada que te estorbe.</p>
+        </div>
+
+        <div class="features">
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+            </div>
+            <h3>Respuestas en tiempo real</h3>
+            <p>Ves la respuesta mientras se escribe. Si ya tienes lo que buscabas, puedes detenerla.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </div>
+            <h3>Tus chats, guardados</h3>
+            <p>Retoma cualquier conversación donde la dejaste. Renombra o borra las que ya no uses.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+            </div>
+            <h3>Fácil de leer</h3>
+            <p>Listas, tablas y bloques de código con formato, para que la información se entienda a la primera.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="14" height="11" rx="2"/><path d="M6 19h6M9 15v4"/><rect x="17" y="9" width="5" height="11" rx="1.5"/></svg>
+            </div>
+            <h3>En cualquier pantalla</h3>
+            <p>Se ve bien en pantallas grandes y pequeñas, con modo oscuro automático.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- Cómo funciona ---------- -->
+    <section class="section section-soft" id="como-funciona">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Cómo funciona</p>
+          <h2>Tres pasos y listo</h2>
+        </div>
+
+        <ol class="steps">
+          <li class="step">
+            <span class="step-num">1</span>
+            <h3>Escribe tu pregunta</h3>
+            <p>Con tus propias palabras. No hace falta ninguna fórmula especial.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">2</span>
+            <h3>%APP_TITLE% te responde</h3>
+            <p>En segundos y con el nivel de detalle que necesites.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">3</span>
+            <h3>Sigue la conversación</h3>
+            <p>Pide aclaraciones o profundiza en el tema: %APP_TITLE% recuerda el contexto de la conversación.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ---------- Llamada final ---------- -->
+    <section class="section">
+      <div class="container">
+        <div class="cta-band">
+          <img src="/logo.svg" alt="" width="56" height="56" />
+          <h2>¿Empezamos?</h2>
+          <p>Tu primera pregunta está a un clic.</p>
+          <a class="btn btn-light btn-lg" href="/chat">Hablar con %APP_TITLE% <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <a class="brand brand-sm" href="/">
+        <img src="/logo.svg" alt="" width="24" height="24" />
+        <span>%APP_TITLE%</span>
+      </a>
+      <p>Asistente con inteligencia artificial. Las respuestas pueden contener errores; verifica la información importante.</p>
+    </div>
+  </footer>
+</body>
+</html>

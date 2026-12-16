@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>%APP_TITLE%</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <!-- Markdown + sanitizado. Si no cargan, el chat muestra texto plano. -->
+  <script src="/vendor/marked.min.js" defer></script>
+  <script src="/vendor/purify.min.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <button class="btn-new" id="btnNew" type="button">
+        <span aria-hidden="true">＋</span> Nueva conversación
+      </button>
+      <nav class="conv-list" id="convList" aria-label="Conversaciones"></nav>
+      <a class="back-home" href="/">← Volver al inicio</a>
+    </aside>
+    <div class="backdrop" id="backdrop"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="btnMenu" type="button" aria-label="Abrir conversaciones">☰</button>
+        <a class="brand" href="/" title="Ir al inicio">
+          <img src="/logo.svg" alt="" width="28" height="28" />
+          <h1 id="title">%APP_TITLE%</h1>
+        </a>
+      </header>
+
+      <section class="messages" id="messages" aria-live="polite">
+        <div class="empty" id="empty">
+          <img class="empty-logo" src="/logo.svg" alt="" width="56" height="56" />
+          <p class="empty-text" id="welcome">Hola, soy %APP_TITLE%. ¿En qué puedo ayudarte?</p>
+          <div class="suggestions" id="suggestions"></div>
+        </div>
+      </section>
+
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="Escribe un mensaje a %APP_TITLE%…" aria-label="Mensaje"></textarea>
+        <button class="send-btn" id="btnSend" type="submit" aria-label="Enviar">➤</button>
+      </form>
+      <p class="hint">Enter para enviar · Shift + Enter para salto de línea</p>
+    </main>
+  </div>
+</body>
+</html>
