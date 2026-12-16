@@ -85,9 +85,11 @@ http.createServer(async (req, res) => {
     }
     const message_id = crypto.randomUUID();
     const task_id = crypto.randomUUID();
-    const answer =
-      body.query.toLowerCase().includes('tabla')
-        ? 'Aquí tienes una tabla:\n\n| Plan | Precio |\n|---|---|\n| Básico | $10 |\n| Pro | $25 |\n\n¿Algo más?'
+    const lower = body.query.toLowerCase();
+    const answer = lower.includes('tabla')
+      ? 'Aquí tienes una tabla:\n\n| Plan | Precio |\n|---|---|\n| Básico | $10 |\n| Pro | $25 |\n\n¿Algo más?'
+      : lower.includes('razona') || lower.includes('piensa')
+        ? '<think>Analizando la pregunta paso a paso...\nVerificando ejemplos de código...</think>\n\nAquí tienes un ejemplo tras analizarlo:\n\n```js\nfunction saludar(nombre) {\n  return `Hola, ${nombre}`;\n}\nconsole.log(saludar("Lumi"));\n```'
         : `Has dicho: **${body.query}**.\n\nEsta respuesta viene del *simulador*; con tu API Key real responderá tu bot de Dify.\n\n\`\`\`js\nconsole.log("streaming ok");\n\`\`\``;
 
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });

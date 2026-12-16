@@ -5,46 +5,119 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>%APP_TITLE%</title>
   <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/styles.css" />
-  <!-- Markdown + sanitizado. Si no cargan, el chat muestra texto plano. -->
+  <!-- Markdown + sanitizado + resaltado. Si no cargan, el chat muestra texto plano. -->
   <script src="/vendor/marked.min.js" defer></script>
   <script src="/vendor/purify.min.js" defer></script>
+  <script src="/highlight.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <div class="layout">
-    <aside class="sidebar" id="sidebar">
-      <button class="btn-new" id="btnNew" type="button">
-        <span aria-hidden="true">＋</span> Nueva conversación
-      </button>
+  <div class="layout" id="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Barra lateral de conversaciones">
+      <div class="sidebar-head">
+        <button class="btn-new" id="btnNew" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span>Nueva conversación</span>
+        </button>
+      </div>
+
+      <div class="conv-search-wrap">
+        <svg class="conv-search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="m20 20-3.5-3.5"/>
+        </svg>
+        <input
+          type="search"
+          id="convSearch"
+          class="conv-search"
+          placeholder="Buscar conversaciones…"
+          aria-label="Buscar conversaciones"
+          autocomplete="off"
+        />
+      </div>
+
       <nav class="conv-list" id="convList" aria-label="Conversaciones"></nav>
-      <a class="back-home" href="/">← Volver al inicio</a>
+
+      <div class="sidebar-foot">
+        <a class="back-home" href="/">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+          <span>Volver al inicio</span>
+        </a>
+      </div>
     </aside>
     <div class="backdrop" id="backdrop"></div>
 
     <main class="main">
       <header class="topbar">
-        <button class="icon-btn menu-btn" id="btnMenu" type="button" aria-label="Abrir conversaciones">☰</button>
-        <a class="brand" href="/" title="Ir al inicio">
-          <img src="/logo.svg" alt="" width="28" height="28" />
-          <h1 id="title">%APP_TITLE%</h1>
-        </a>
+        <div class="topbar-left">
+          <button class="icon-btn menu-btn" id="btnMenu" type="button" aria-label="Abrir conversaciones" title="Abrir conversaciones">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+          </button>
+          <button class="icon-btn sidebar-toggle-btn" id="btnToggleSidebar" type="button" aria-label="Ocultar barra lateral" title="Ocultar barra lateral">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2"/>
+              <path d="M9 4v16"/>
+            </svg>
+          </button>
+          <a class="brand" href="/" title="Ir al inicio">
+            <img src="/logo.svg" alt="" width="30" height="30" />
+            <div class="brand-text">
+              <h1 id="title">%APP_TITLE%</h1>
+              <span class="online-badge"><i></i> En línea</span>
+            </div>
+          </a>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="icon-btn theme-btn" id="btnTheme" type="button" aria-label="Cambiar tema" title="Cambiar tema"></button>
+        </div>
       </header>
 
       <section class="messages" id="messages" aria-live="polite">
         <div class="empty" id="empty">
-          <img class="empty-logo" src="/logo.svg" alt="" width="56" height="56" />
-          <p class="empty-text" id="welcome">Hola, soy %APP_TITLE%. ¿En qué puedo ayudarte?</p>
+          <div class="empty-logo-wrap">
+            <img class="empty-logo" src="/logo.svg" alt="" width="64" height="64" />
+          </div>
+          <h2 class="empty-title">Hola, soy <span class="grad">%APP_TITLE%</span></h2>
+          <p class="empty-text" id="welcome">¿En qué puedo ayudarte hoy?</p>
           <div class="suggestions" id="suggestions"></div>
         </div>
       </section>
 
-      <form class="composer" id="composer">
-        <textarea id="input" rows="1" placeholder="Escribe un mensaje a %APP_TITLE%…" aria-label="Mensaje"></textarea>
-        <button class="send-btn" id="btnSend" type="submit" aria-label="Enviar">➤</button>
-      </form>
-      <p class="hint">Enter para enviar · Shift + Enter para salto de línea</p>
+      <div class="composer-wrap">
+        <form class="composer" id="composer">
+          <textarea id="input" rows="1" placeholder="Escribe un mensaje a %APP_TITLE%…" aria-label="Mensaje"></textarea>
+          <button class="send-btn" id="btnSend" type="submit" aria-label="Enviar">➤</button>
+        </form>
+        <p class="hint">Enter para enviar · Shift + Enter para salto de línea</p>
+      </div>
     </main>
   </div>
+
+  <!-- Modal accesible para renombrar / confirmar eliminación -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" id="modalDialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 class="modal-title" id="modalTitle"></h2>
+      <p class="modal-message" id="modalMessage" hidden></p>
+      <div class="modal-input-wrap" id="modalInputWrap" hidden>
+        <input type="text" id="modalInput" class="modal-input" maxlength="100" autocomplete="off" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn modal-btn-cancel" id="modalCancel">Cancelar</button>
+        <button type="button" class="modal-btn modal-btn-confirm" id="modalConfirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificaciones Toast -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 </body>
 </html>

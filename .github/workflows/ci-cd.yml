@@ -28,6 +28,8 @@ jobs:
         run: |
           node --check server.js
           node --check public/app.js
+          node --check public/theme.js
+          node --check public/highlight.js
           node --check tools/mock-dify.js
 
       - name: 5. Auditoría de vulnerabilidades en dependencias
@@ -56,6 +58,9 @@ jobs:
           # Esperar a que Lumi responda y validar rutas críticas
           curl --retry 5 --retry-delay 2 --retry-connrefused -fsS http://localhost:3000/ > /dev/null
           curl -fsS http://localhost:3000/chat > /dev/null
+          curl -fsS http://localhost:3000/styles.css > /dev/null
+          curl -fsS http://localhost:3000/theme.js > /dev/null
+          curl -fsS http://localhost:3000/highlight.js > /dev/null
           curl -fsS http://localhost:3000/api/config > /dev/null
           curl -fsS http://localhost:3000/api/conversations > /dev/null
 
