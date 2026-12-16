@@ -1,4 +1,5 @@
-FROM node:20-alpine
+# Espejo oficial de Docker Hub en Google Cloud (sin autenticación)
+FROM mirror.gcr.io/library/node:20-alpine
 
 WORKDIR /app
 
