@@ -1,0 +1,85 @@
+name: CI/CD - Lumi Chatbot
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  # FASE 1: Integración Continua (CI) - Comprobaciones en cada push y PR
+  verificacion_y_pruebas:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: 2. Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: 3. Instalar dependencias exactas
+        run: npm ci
+
+      - name: 4. Comprobar sintaxis de JavaScript (Backend y Frontend)
+        run: |
+          node --check server.js
+          node --check public/app.js
+          node --check tools/mock-dify.js
+
+      - name: 5. Auditoría de vulnerabilidades en dependencias
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: 6. Comprobar que .env no esté versionado
+        run: |
+          if [ -f .env ]; then
+            echo "ERROR: El archivo .env no debe existir en el repositorio."
+            exit 1
+          fi
+
+      - name: 7. Pruebas de integración contra el simulador de Dify
+        env:
+          DIFY_API_URL: http://localhost:5001/v1
+          DIFY_API_KEY: test-ci-key
+          APP_TITLE: Lumi
+          PORT: 3000
+        run: |
+          # Levantar simulador y servidor Lumi en segundo plano
+          npm run mock &
+          MOCK_PID=$!
+          npm start &
+          APP_PID=$!
+
+          # Esperar a que Lumi responda y validar rutas críticas
+          curl --retry 5 --retry-delay 2 --retry-connrefused -fsS http://localhost:3000/ > /dev/null
+          curl -fsS http://localhost:3000/chat > /dev/null
+          curl -fsS http://localhost:3000/api/config > /dev/null
+          curl -fsS http://localhost:3000/api/conversations > /dev/null
+
+          # Validar que la API Key nunca se filtre al navegador
+          if curl -fsS http://localhost:3000/chat | grep -q "test-ci-key"; then
+            echo "ERROR DE SEGURIDAD: DIFY_API_KEY expuesta en el HTML."
+            exit 1
+          fi
+
+          # Limpiar procesos
+          kill $APP_PID $MOCK_PID || true
+
+      - name: 8. Validar construcción de imagen Docker (Build Check)
+        if: hashFiles('Dockerfile') != ''
+        run: docker build -t lumi-ci-check .
+
+  # FASE 2: Despliegue Continuo (CD) - Solo si CI pasa y es push a main
+  despliegue_render:
+    needs: verificacion_y_pruebas
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Disparar despliegue en Render vía Deploy Hook
+        run: |
+          curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
+          echo "Despliegue en Render disparado correctamente."
