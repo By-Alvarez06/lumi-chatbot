@@ -6,6 +6,7 @@
   <title>%APP_TITLE% · Tu asistente con IA</title>
   <meta name="description" content="%APP_TITLE% es un asistente con inteligencia artificial que responde tus preguntas al instante, con explicaciones claras." />
   <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/landing.css" />
 </head>
 <body>
@@ -18,6 +19,7 @@
       <nav class="nav-links" aria-label="Principal">
         <a class="nav-link" href="#funciones">Funciones</a>
         <a class="nav-link" href="#como-funciona">Cómo funciona</a>
+        <button class="theme-toggle" id="btnTheme" type="button" aria-label="Cambiar tema" title="Cambiar tema"></button>
         <a class="btn btn-primary btn-sm" href="/chat">Abrir chat</a>
       </nav>
     </div>
@@ -167,5 +169,10 @@
       <p>Asistente con inteligencia artificial. Las respuestas pueden contener errores; verifica la información importante.</p>
     </div>
   </footer>
+  <script>
+    if (window.LumiTheme) {
+      window.LumiTheme.bindToggle(document.getElementById('btnTheme'));
+    }
+  </script>
 </body>
 </html>
