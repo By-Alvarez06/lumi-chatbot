@@ -14,9 +14,17 @@ const els = {
   input: $('#input'),
   composer: $('#composer'),
   btnSend: $('#btnSend'),
+  btnAttach: $('#btnAttach'),
+  fileInput: $('#fileInput'),
+  attachmentsBar: $('#attachmentsBar'),
+  btnMic: $('#btnMic'),
   btnNew: $('#btnNew'),
   btnMenu: $('#btnMenu'),
   btnToggleSidebar: $('#btnToggleSidebar'),
+  btnContext: $('#btnContext'),
+  btnCloseContext: $('#btnCloseContext'),
+  contextPanel: $('#contextPanel'),
+  contextFields: $('#contextFields'),
   btnTheme: $('#btnTheme'),
   sidebar: $('#sidebar'),
   backdrop: $('#backdrop'),
@@ -34,6 +42,7 @@ const els = {
 };
 
 const SIDEBAR_STORAGE_KEY = 'lumi-sidebar-collapsed';
+const INPUTS_STORAGE_KEY = 'lumi-inputs';
 
 const state = {
   appTitle: els.title?.textContent || 'Lumi',
@@ -44,6 +53,32 @@ const state = {
   streaming: false,
   taskId: null,
   controller: null,
+  config: {
+    suggestedQuestionsAfterAnswer: false,
+    speechToText: false,
+    textToSpeech: false,
+    retrieverResource: true,
+    userInputForm: [],
+    fileUpload: {
+      enabled: false,
+      number_limits: 5,
+      allowed_file_types: ['document', 'image'],
+      allowed_file_extensions: [],
+    },
+  },
+  inputs: {},
+  attachments: [],
+  recording: {
+    active: false,
+    mediaRecorder: null,
+    chunks: [],
+    stream: null,
+  },
+  audioPlayer: {
+    audio: null,
+    url: null,
+    btn: null,
+  },
 };
 
 /* ---------------- Utilidades ---------------- */
@@ -257,7 +292,428 @@ function openModal({ mode, title, message = '', initialValue = '', confirmText =
   });
 }
 
-/* ---------------- Mensajes ---------------- */
+/* ---------------- Contexto dinámico (inputs de Dify) ---------------- */
+
+function readSavedInputs() {
+  try {
+    const raw = window.sessionStorage.getItem(INPUTS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveInputs() {
+  try {
+    window.sessionStorage.setItem(INPUTS_STORAGE_KEY, JSON.stringify(state.inputs));
+  } catch { /* almacenamiento no disponible */ }
+}
+
+function setContextPanelOpen(open) {
+  if (!els.contextPanel || !els.btnContext) return;
+  els.contextPanel.hidden = !open;
+  els.btnContext.classList.toggle('active', open);
+  els.btnContext.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function parseInputFormItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  if (item['text-input']) return { kind: 'text', ...item['text-input'] };
+  if (item.paragraph) return { kind: 'paragraph', ...item.paragraph };
+  if (item.select) return { kind: 'select', ...item.select };
+  if (item.number) return { kind: 'number', ...item.number };
+  return null;
+}
+
+function renderContextForm(formItems) {
+  if (!els.contextFields || !els.btnContext) return;
+  els.contextFields.innerHTML = '';
+  const parsedItems = formItems.map(parseInputFormItem).filter((f) => f && f.variable);
+
+  if (!parsedItems.length) {
+    els.btnContext.hidden = true;
+    setContextPanelOpen(false);
+    return;
+  }
+
+  const saved = readSavedInputs();
+  els.btnContext.hidden = false;
+
+  for (const field of parsedItems) {
+    const wrap = document.createElement('div');
+    wrap.className = 'context-field';
+
+    const label = document.createElement('label');
+    const id = `ctx-${field.variable}`;
+    label.setAttribute('for', id);
+    label.textContent = field.label || field.variable;
+    if (field.required) {
+      const req = document.createElement('span');
+      req.className = 'context-req';
+      req.textContent = '*';
+      label.appendChild(req);
+    }
+
+    const initial =
+      saved[field.variable] !== undefined
+        ? saved[field.variable]
+        : field.default !== undefined
+          ? field.default
+          : '';
+    state.inputs[field.variable] = initial;
+
+    let control;
+    if (field.kind === 'select') {
+      control = document.createElement('select');
+      if (!field.required) {
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = 'Sin especificar';
+        control.appendChild(emptyOpt);
+      }
+      for (const optVal of field.options || []) {
+        const opt = document.createElement('option');
+        opt.value = String(optVal);
+        opt.textContent = String(optVal);
+        control.appendChild(opt);
+      }
+      control.value = String(initial);
+    } else if (field.kind === 'paragraph') {
+      control = document.createElement('textarea');
+      control.rows = 2;
+      control.value = String(initial);
+      if (field.max_length) control.maxLength = Number(field.max_length);
+    } else {
+      control = document.createElement('input');
+      control.type = field.kind === 'number' ? 'number' : 'text';
+      control.value = String(initial);
+      if (field.max_length) control.maxLength = Number(field.max_length);
+      control.placeholder = field.label || '';
+    }
+
+    control.id = id;
+    control.addEventListener('input', () => {
+      state.inputs[field.variable] = control.value;
+      saveInputs();
+    });
+    control.addEventListener('change', () => {
+      state.inputs[field.variable] = control.value;
+      saveInputs();
+    });
+
+    wrap.append(label, control);
+    els.contextFields.appendChild(wrap);
+  }
+}
+
+function validateRequiredInputs() {
+  const parsed = (state.config.userInputForm || []).map(parseInputFormItem).filter(Boolean);
+  for (const field of parsed) {
+    if (!field.required) continue;
+    const val = state.inputs[field.variable];
+    if (val === undefined || val === null || String(val).trim() === '') {
+      setContextPanelOpen(true);
+      const inputEl = document.getElementById(`ctx-${field.variable}`);
+      inputEl?.focus();
+      showToast(`Completa el parámetro requerido: ${field.label || field.variable}`, 'error');
+      return false;
+    }
+  }
+  return true;
+}
+
+if (els.btnContext) {
+  els.btnContext.onclick = () => setContextPanelOpen(els.contextPanel.hidden);
+}
+if (els.btnCloseContext) {
+  els.btnCloseContext.onclick = () => setContextPanelOpen(false);
+}
+
+/* ---------------- Adjuntos de documentos / imágenes ---------------- */
+
+const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg']);
+const AUDIO_EXTS = new Set(['mp3', 'mp4', 'mpeg', 'mpga', 'm4a', 'wav', 'webm']);
+const VIDEO_EXTS = new Set(['mp4', 'mov', 'mpeg', 'mpga']);
+
+function detectDifyFileType(file) {
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (file.type.startsWith('image/') || IMAGE_EXTS.has(ext)) return 'image';
+  if (file.type.startsWith('audio/') || AUDIO_EXTS.has(ext)) return 'audio';
+  if (file.type.startsWith('video/') || VIDEO_EXTS.has(ext)) return 'video';
+  return 'document';
+}
+
+function renderAttachments() {
+  if (!els.attachmentsBar) return;
+  els.attachmentsBar.innerHTML = '';
+  if (!state.attachments.length) {
+    els.attachmentsBar.hidden = true;
+    return;
+  }
+  els.attachmentsBar.hidden = false;
+
+  for (const att of state.attachments) {
+    const chip = document.createElement('div');
+    chip.className = 'attachment-chip' + (att.status === 'error' ? ' error' : '');
+
+    const ext = document.createElement('span');
+    ext.className = 'attachment-chip-ext';
+    ext.textContent = att.ext || 'DOC';
+
+    const name = document.createElement('span');
+    name.className = 'attachment-chip-name';
+    name.textContent = att.name;
+    name.title = att.name;
+
+    chip.append(ext, name);
+
+    if (att.status === 'uploading') {
+      const st = document.createElement('span');
+      st.className = 'attachment-chip-status';
+      st.textContent = 'Subiendo…';
+      chip.appendChild(st);
+    } else if (att.status === 'error') {
+      const st = document.createElement('span');
+      st.className = 'attachment-chip-status';
+      st.textContent = 'Error';
+      chip.appendChild(st);
+    }
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'attachment-chip-remove';
+    removeBtn.setAttribute('aria-label', `Quitar ${att.name}`);
+    removeBtn.textContent = '✕';
+    removeBtn.onclick = () => {
+      state.attachments = state.attachments.filter((a) => a.localId !== att.localId);
+      renderAttachments();
+      updateSendButton();
+    };
+
+    chip.appendChild(removeBtn);
+    els.attachmentsBar.appendChild(chip);
+  }
+}
+
+async function uploadFiles(fileList) {
+  if (!state.config.fileUpload.enabled) return;
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+
+  const limit = state.config.fileUpload.number_limits || 5;
+  const remaining = limit - state.attachments.length;
+  if (remaining <= 0) {
+    showToast(`Máximo ${limit} archivos por mensaje`, 'error');
+    return;
+  }
+
+  const batch = files.slice(0, remaining);
+  if (files.length > remaining) {
+    showToast(`Solo se adjuntaron ${remaining} archivo(s) por el límite de ${limit}`, 'info');
+  }
+
+  for (const file of batch) {
+    const ext = (file.name.split('.').pop() || 'DOC').toUpperCase().slice(0, 5);
+    const att = {
+      localId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      name: file.name,
+      ext,
+      type: detectDifyFileType(file),
+      uploadFileId: '',
+      status: 'uploading',
+    };
+    state.attachments.push(att);
+    renderAttachments();
+
+    try {
+      const res = await fetch('/api/files/upload', {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          'X-File-Name': encodeURIComponent(file.name),
+        },
+        body: file,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.id) {
+        throw new Error(data.message || `Error ${res.status}`);
+      }
+      att.uploadFileId = data.id;
+      att.status = 'ready';
+    } catch (err) {
+      att.status = 'error';
+      showToast(`No se pudo subir "${file.name}": ${err.message}`, 'error');
+    }
+    renderAttachments();
+    updateSendButton();
+  }
+}
+
+if (els.btnAttach && els.fileInput) {
+  els.btnAttach.onclick = () => els.fileInput.click();
+  els.fileInput.addEventListener('change', () => {
+    uploadFiles(els.fileInput.files);
+    els.fileInput.value = '';
+  });
+}
+
+if (els.composer) {
+  ['dragenter', 'dragover'].forEach((evName) => {
+    els.composer.addEventListener(evName, (e) => {
+      if (!state.config.fileUpload.enabled) return;
+      e.preventDefault();
+      els.composer.classList.add('is-dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach((evName) => {
+    els.composer.addEventListener(evName, (e) => {
+      if (!state.config.fileUpload.enabled) return;
+      e.preventDefault();
+      els.composer.classList.remove('is-dragover');
+    });
+  });
+  els.composer.addEventListener('drop', (e) => {
+    if (!state.config.fileUpload.enabled) return;
+    if (e.dataTransfer?.files?.length) uploadFiles(e.dataTransfer.files);
+  });
+}
+
+/* ---------------- Voz: Audio-to-Text y Text-to-Speech ---------------- */
+
+function stopPlayingAudio() {
+  const { audio, url, btn } = state.audioPlayer;
+  if (audio) {
+    audio.pause();
+    audio.src = '';
+  }
+  if (url) URL.revokeObjectURL(url);
+  if (btn) {
+    btn.classList.remove('is-playing');
+    const lbl = btn.querySelector('span');
+    if (lbl) lbl.textContent = 'Escuchar';
+  }
+  state.audioPlayer = { audio: null, url: null, btn: null };
+}
+
+async function toggleSpeechPlayback(btn, { messageId, text }) {
+  if (state.audioPlayer.btn === btn) {
+    stopPlayingAudio();
+    return;
+  }
+  stopPlayingAudio();
+
+  const lbl = btn.querySelector('span');
+  btn.disabled = true;
+  if (lbl) lbl.textContent = 'Cargando…';
+
+  try {
+    const res = await fetch('/api/text-to-speech', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message_id: messageId, text }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || `Error ${res.status}`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+
+    state.audioPlayer = { audio, url, btn };
+    btn.classList.add('is-playing');
+    if (lbl) lbl.textContent = 'Detener';
+
+    audio.addEventListener('ended', stopPlayingAudio);
+    audio.addEventListener('error', () => {
+      stopPlayingAudio();
+      showToast('No se pudo reproducir el audio', 'error');
+    });
+    await audio.play();
+  } catch (err) {
+    stopPlayingAudio();
+    showToast(`No se pudo generar voz: ${err.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function toggleRecording() {
+  if (!state.config.speechToText) return;
+
+  if (state.recording.active && state.recording.mediaRecorder) {
+    state.recording.mediaRecorder.stop();
+    return;
+  }
+
+  if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder !== 'function') {
+    showToast('Tu navegador no soporta grabación de audio', 'error');
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const recorder = new MediaRecorder(stream);
+    const chunks = [];
+
+    state.recording = { active: true, mediaRecorder: recorder, chunks, stream };
+    els.btnMic.classList.add('is-recording');
+    els.btnMic.setAttribute('aria-label', 'Detener grabación');
+    els.btnMic.setAttribute('title', 'Detener grabación');
+
+    recorder.addEventListener('dataavailable', (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    });
+
+    recorder.addEventListener('stop', async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      els.btnMic.classList.remove('is-recording');
+      els.btnMic.setAttribute('aria-label', 'Dictar por voz');
+      els.btnMic.setAttribute('title', 'Dictar por voz');
+      state.recording = { active: false, mediaRecorder: null, chunks: [], stream: null };
+
+      const mime = recorder.mimeType || 'audio/webm';
+      const blob = new Blob(chunks, { type: mime });
+      if (!blob.size) return;
+
+      els.btnMic.disabled = true;
+      try {
+        const res = await fetch('/api/audio-to-text', {
+          method: 'POST',
+          headers: {
+            'Content-Type': mime,
+            'X-File-Name': 'dictado.webm',
+          },
+          body: blob,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || `Error ${res.status}`);
+        if (data.text) {
+          const prev = els.input.value;
+          els.input.value = prev ? `${prev.trimEnd()} ${data.text}` : data.text;
+          autoresize();
+          updateSendButton();
+          els.input.focus();
+        }
+      } catch (err) {
+        showToast(`Error al transcribir audio: ${err.message}`, 'error');
+      } finally {
+        els.btnMic.disabled = false;
+      }
+    });
+
+    recorder.start();
+  } catch (err) {
+    showToast(`No se pudo acceder al micrófono: ${err.message}`, 'error');
+  }
+}
+
+if (els.btnMic) {
+  els.btnMic.onclick = toggleRecording;
+}
+
+/* ---------------- Mensajes, citas RAG, feedback y follow-ups ---------------- */
 
 const USER_AVATAR_SVG =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -276,9 +732,33 @@ const REGEN_SVG =
   '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M8 16H3v5"/></svg>';
 
+const LIKE_SVG =
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>';
+
+const DISLIKE_SVG =
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>';
+
+const SPEAKER_SVG =
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+
+function clearFollowups() {
+  els.messages.querySelectorAll('.followups').forEach((n) => n.remove());
+}
+
 function addMessage(role, text = '', options = {}) {
   els.empty.hidden = true;
-  const { timestamp, userQuery = '', isStreaming = false } = options;
+  const {
+    timestamp,
+    userQuery = '',
+    isStreaming = false,
+    messageId: initialMsgId = '',
+    feedback: initialFeedback = null,
+    attachments = [],
+    citations = [],
+  } = options;
 
   const wrap = document.createElement('div');
   wrap.className = `msg ${role}`;
@@ -315,12 +795,30 @@ function addMessage(role, text = '', options = {}) {
   let thinkBox = null;
   let thinkSummaryLabel = null;
   let thinkContent = null;
+  let citationsBox = null;
   let actionsEl = null;
+  let btnLike = null;
+  let btnDislike = null;
+  let btnSpeak = null;
   let rawState = String(text || '');
+  let messageId = initialMsgId || '';
+  let currentFeedback = initialFeedback || null;
 
   if (role === 'user') {
+    if (attachments.length) {
+      const filesRow = document.createElement('div');
+      filesRow.className = 'msg-attachments';
+      for (const f of attachments) {
+        const pill = document.createElement('span');
+        pill.className = 'msg-file-pill';
+        pill.textContent = `📎 ${f.name || f.filename || 'Documento'}`;
+        filesRow.appendChild(pill);
+      }
+      body.append(meta, filesRow, bubble);
+    } else {
+      body.append(meta, bubble);
+    }
     bubble.textContent = rawState;
-    body.append(meta, bubble);
   } else {
     contentEl = document.createElement('div');
     contentEl.className = 'msg-content';
@@ -362,6 +860,66 @@ function addMessage(role, text = '', options = {}) {
       actionsEl.appendChild(btnRegen);
     }
 
+    const syncFeedbackButtons = () => {
+      if (!btnLike || !btnDislike) return;
+      const show = Boolean(messageId);
+      btnLike.hidden = !show;
+      btnDislike.hidden = !show;
+      btnLike.classList.toggle('active-like', currentFeedback === 'like');
+      btnDislike.classList.toggle('active-dislike', currentFeedback === 'dislike');
+      btnLike.setAttribute('aria-pressed', currentFeedback === 'like' ? 'true' : 'false');
+      btnDislike.setAttribute('aria-pressed', currentFeedback === 'dislike' ? 'true' : 'false');
+    };
+
+    const submitFeedback = async (nextRating) => {
+      if (!messageId) return;
+      const target = currentFeedback === nextRating ? null : nextRating;
+      btnLike.disabled = true;
+      btnDislike.disabled = true;
+      try {
+        await api(`/api/messages/${messageId}/feedbacks`, {
+          method: 'POST',
+          body: JSON.stringify({ rating: target }),
+        });
+        currentFeedback = target;
+        syncFeedbackButtons();
+        if (target === 'like') showToast('Gracias por valorar la respuesta', 'success');
+        else if (target === 'dislike') showToast('Valoración registrada para mejorar', 'info');
+      } catch (err) {
+        showToast(`No se pudo enviar la valoración: ${err.message}`, 'error');
+      } finally {
+        btnLike.disabled = false;
+        btnDislike.disabled = false;
+      }
+    };
+
+    btnLike = document.createElement('button');
+    btnLike.type = 'button';
+    btnLike.className = 'msg-action-btn';
+    btnLike.innerHTML = `${LIKE_SVG}<span>Útil</span>`;
+    btnLike.onclick = () => submitFeedback('like');
+
+    btnDislike = document.createElement('button');
+    btnDislike.type = 'button';
+    btnDislike.className = 'msg-action-btn';
+    btnDislike.innerHTML = `${DISLIKE_SVG}<span>Mejorable</span>`;
+    btnDislike.onclick = () => submitFeedback('dislike');
+
+    actionsEl.append(btnLike, btnDislike);
+    syncFeedbackButtons();
+
+    if (state.config.textToSpeech) {
+      btnSpeak = document.createElement('button');
+      btnSpeak.type = 'button';
+      btnSpeak.className = 'msg-action-btn';
+      btnSpeak.innerHTML = `${SPEAKER_SVG}<span>Escuchar</span>`;
+      btnSpeak.onclick = () => {
+        const clean = parseAnswer(rawState).content || rawState;
+        toggleSpeechPlayback(btnSpeak, { messageId, text: clean });
+      };
+      actionsEl.appendChild(btnSpeak);
+    }
+
     body.append(meta, bubble, actionsEl);
   }
 
@@ -383,6 +941,116 @@ function addMessage(role, text = '', options = {}) {
 
     thinkBox.append(summary, thinkContent);
     bubble.insertBefore(thinkBox, contentEl);
+  };
+
+  const setCitations = (resources) => {
+    if (role !== 'bot') return;
+    if (citationsBox) {
+      citationsBox.remove();
+      citationsBox = null;
+    }
+    if (!state.config.retrieverResource || !Array.isArray(resources) || !resources.length) {
+      return;
+    }
+
+    citationsBox = document.createElement('details');
+    citationsBox.className = 'citations-box';
+
+    const summary = document.createElement('summary');
+    summary.innerHTML = CHEVRON_SVG;
+    const sumText = document.createElement('span');
+    sumText.textContent = `Fuentes consultadas (${resources.length})`;
+    summary.appendChild(sumText);
+
+    const list = document.createElement('div');
+    list.className = 'citation-list';
+
+    resources.forEach((resItem, idx) => {
+      const card = document.createElement('article');
+      card.className = 'citation-card';
+
+      const head = document.createElement('div');
+      head.className = 'citation-head';
+
+      const badge = document.createElement('span');
+      badge.className = 'citation-index';
+      badge.textContent = `#${resItem.position || idx + 1}`;
+
+      const docName = document.createElement('span');
+      docName.className = 'citation-doc';
+      docName.textContent = resItem.document_name || 'Documento de referencia';
+
+      head.append(badge, docName);
+
+      if (resItem.dataset_name) {
+        const ds = document.createElement('span');
+        ds.className = 'citation-dataset';
+        ds.textContent = resItem.dataset_name;
+        head.appendChild(ds);
+      }
+
+      if (typeof resItem.score === 'number' && !Number.isNaN(resItem.score)) {
+        const sc = document.createElement('span');
+        sc.className = 'citation-score';
+        const pct = resItem.score <= 1 ? Math.round(resItem.score * 100) : Math.round(resItem.score);
+        sc.textContent = `${pct}% relevancia`;
+        head.appendChild(sc);
+      }
+
+      card.appendChild(head);
+
+      if (resItem.content) {
+        const excerpt = document.createElement('blockquote');
+        excerpt.className = 'citation-excerpt';
+        excerpt.textContent = resItem.content.trim();
+        card.appendChild(excerpt);
+      }
+
+      list.appendChild(card);
+    });
+
+    citationsBox.append(summary, list);
+    bubble.appendChild(citationsBox);
+    scrollToBottom();
+  };
+
+  const setFollowups = (questions) => {
+    if (role !== 'bot' || !Array.isArray(questions) || !questions.length) return;
+    clearFollowups();
+    const row = document.createElement('div');
+    row.className = 'followups';
+    for (const q of questions) {
+      if (typeof q !== 'string' || !q.trim()) continue;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'followup-btn';
+      chip.textContent = `${q.trim()} →`;
+      chip.onclick = () => send(q.trim());
+      row.appendChild(chip);
+    }
+    if (row.childElementCount) {
+      body.appendChild(row);
+      scrollToBottom();
+    }
+  };
+
+  const setMessageId = (id) => {
+    messageId = id || '';
+    if (btnLike && btnDislike) {
+      const show = Boolean(messageId);
+      btnLike.hidden = !show;
+      btnDislike.hidden = !show;
+    }
+  };
+
+  const setFeedback = (rating) => {
+    currentFeedback = rating || null;
+    if (btnLike && btnDislike) {
+      btnLike.classList.toggle('active-like', currentFeedback === 'like');
+      btnDislike.classList.toggle('active-dislike', currentFeedback === 'dislike');
+      btnLike.setAttribute('aria-pressed', currentFeedback === 'like' ? 'true' : 'false');
+      btnDislike.setAttribute('aria-pressed', currentFeedback === 'dislike' ? 'true' : 'false');
+    }
   };
 
   const update = (nextText, { streaming = false, forceScroll = false } = {}) => {
@@ -418,11 +1086,23 @@ function addMessage(role, text = '', options = {}) {
 
   if (role === 'bot') {
     update(rawState, { streaming: isStreaming, forceScroll: true });
+    if (citations.length) setCitations(citations);
   } else {
     scrollToBottom(true);
   }
 
-  return { wrap, body, bubble, contentEl, actionsEl, update };
+  return {
+    wrap,
+    body,
+    bubble,
+    contentEl,
+    actionsEl,
+    update,
+    setMessageId,
+    setFeedback,
+    setCitations,
+    setFollowups,
+  };
 }
 
 function setStatus(msgObj, text) {
@@ -442,6 +1122,8 @@ function setStatus(msgObj, text) {
 }
 
 function clearMessages() {
+  stopPlayingAudio();
+  clearFollowups();
   els.messages.querySelectorAll('.msg').forEach((n) => n.remove());
   els.empty.hidden = false;
 }
@@ -485,20 +1167,47 @@ function setStreaming(on) {
 }
 
 function updateSendButton() {
-  els.btnSend.disabled = !state.streaming && !els.input.value.trim();
+  const hasUploading = state.attachments.some((a) => a.status === 'uploading');
+  const hasText = Boolean(els.input.value.trim());
+  els.btnSend.disabled = !state.streaming && (!hasText || hasUploading);
 }
 
 async function send(text) {
   const query = text.trim();
-  if (!query || state.streaming) return;
+  if (state.streaming) return;
+  if (!query) {
+    if (state.attachments.some((a) => a.status === 'ready')) {
+      showToast('Escribe una pregunta o instrucción junto al documento', 'info');
+      els.input.focus();
+    }
+    return;
+  }
+  if (state.attachments.some((a) => a.status === 'uploading')) {
+    showToast('Espera a que termine de subir el documento', 'info');
+    return;
+  }
+  if (!validateRequiredInputs()) return;
 
+  const readyAttachments = state.attachments.filter((a) => a.status === 'ready' && a.uploadFileId);
+  const filesPayload = readyAttachments.map((a) => ({
+    type: a.type,
+    transfer_method: 'local_file',
+    upload_file_id: a.uploadFileId,
+  }));
+
+  clearFollowups();
   els.input.value = '';
   autoresize();
-  addMessage('user', query);
+  state.attachments = [];
+  renderAttachments();
+
+  addMessage('user', query, { attachments: readyAttachments });
   const botMsg = addMessage('bot', '', { userQuery: query, isStreaming: true });
 
   const isNew = !state.conversationId;
   let answer = '';
+  let lastMessageId = '';
+  let retrieverResources = [];
   let failed = false;
   state.controller = new AbortController();
   setStreaming(true);
@@ -507,7 +1216,12 @@ async function send(text) {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, conversation_id: state.conversationId }),
+      body: JSON.stringify({
+        query,
+        conversation_id: state.conversationId,
+        inputs: state.inputs,
+        ...(filesPayload.length ? { files: filesPayload } : {}),
+      }),
       signal: state.controller.signal,
     });
 
@@ -519,6 +1233,7 @@ async function send(text) {
     for await (const ev of readSSE(res)) {
       if (ev.conversation_id && !state.conversationId) state.conversationId = ev.conversation_id;
       if (ev.task_id) state.taskId = ev.task_id;
+      if (ev.message_id) lastMessageId = ev.message_id;
 
       switch (ev.event) {
         case 'message':        // apps de chat / chatflow
@@ -541,6 +1256,9 @@ async function send(text) {
           throw new Error(ev.message || 'Error en Dify');
         case 'message_end':
           setStatus(botMsg, '');
+          if (Array.isArray(ev.metadata?.retriever_resources)) {
+            retrieverResources = ev.metadata.retriever_resources;
+          }
           break;
       }
     }
@@ -554,13 +1272,24 @@ async function send(text) {
     if (!answer && !failed) {
       botMsg.contentEl.innerHTML = '<em>Respuesta detenida.</em>';
     } else if (!failed) {
+      botMsg.setMessageId(lastMessageId);
       botMsg.update(answer, { streaming: false });
+      if (retrieverResources.length) botMsg.setCitations(retrieverResources);
     }
     setStatus(botMsg, '');
     state.taskId = null;
     state.controller = null;
     setStreaming(false);
     els.input.focus();
+  }
+
+  if (!failed && state.config.suggestedQuestionsAfterAnswer && lastMessageId) {
+    try {
+      const sug = await api(`/api/messages/${lastMessageId}/suggested`);
+      if (Array.isArray(sug?.data) && sug.data.length) {
+        botMsg.setFollowups(sug.data);
+      }
+    } catch { /* sugerencias opcionales */ }
   }
 
   if (isNew && state.conversationId) {
@@ -656,8 +1385,21 @@ async function openConversation(id) {
     const msgs = (data.data || []).slice().sort((a, b) => a.created_at - b.created_at);
     for (const m of msgs) {
       const ts = m.created_at ? m.created_at * 1000 : undefined;
-      if (m.query) addMessage('user', m.query, { timestamp: ts });
-      if (m.answer) addMessage('bot', m.answer, { timestamp: ts, userQuery: m.query || '' });
+      if (m.query) {
+        addMessage('user', m.query, {
+          timestamp: ts,
+          attachments: Array.isArray(m.message_files) ? m.message_files : [],
+        });
+      }
+      if (m.answer) {
+        addMessage('bot', m.answer, {
+          timestamp: ts,
+          userQuery: m.query || '',
+          messageId: m.id || '',
+          feedback: m.feedback?.rating || null,
+          citations: m.retriever_resources || m.metadata?.retriever_resources || [],
+        });
+      }
     }
     if (!msgs.length) els.empty.hidden = false;
     scrollToBottom(true);
@@ -757,8 +1499,8 @@ if (els.convSearch) {
 const SUGGESTION_ICONS = [
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 2.5-1.3 4.5-3 6v2H8v-2c-1.7-1.5-3-3.5-3-6a7 7 0 0 1 7-7z"/><path d="M9 21h6"/></svg>',
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>',
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>',
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 8h14M5 8l-2 6h4l-2-6ZM19 8l-2 6h4l-2-6Z"/></svg>',
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>',
 ];
 
 async function loadConfig() {
@@ -770,6 +1512,32 @@ async function loadConfig() {
       document.title = cfg.title;
     }
     if (cfg.opening_statement) els.welcome.textContent = cfg.opening_statement;
+
+    state.config = {
+      suggestedQuestionsAfterAnswer: Boolean(cfg.suggested_questions_after_answer),
+      speechToText: Boolean(cfg.speech_to_text),
+      textToSpeech: Boolean(cfg.text_to_speech),
+      retrieverResource: cfg.retriever_resource !== false,
+      userInputForm: Array.isArray(cfg.user_input_form) ? cfg.user_input_form : [],
+      fileUpload: cfg.file_upload || state.config.fileUpload,
+    };
+
+    renderContextForm(state.config.userInputForm);
+
+    if (els.btnAttach && els.fileInput) {
+      els.btnAttach.hidden = !state.config.fileUpload.enabled;
+      const exts = state.config.fileUpload.allowed_file_extensions || [];
+      if (exts.length) {
+        els.fileInput.accept = exts.map((e) => (e.startsWith('.') ? e : `.${e}`)).join(',');
+      }
+    }
+
+    if (els.btnMic) {
+      const canRecord =
+        Boolean(navigator.mediaDevices?.getUserMedia) && typeof window.MediaRecorder === 'function';
+      els.btnMic.hidden = !(state.config.speechToText && canRecord);
+    }
+
     els.suggestions.innerHTML = '';
     const questions = cfg.suggested_questions || [];
     questions.forEach((q, idx) => {

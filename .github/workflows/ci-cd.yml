@@ -58,11 +58,45 @@ jobs:
           # Esperar a que Lumi responda y validar rutas críticas
           curl --retry 5 --retry-delay 2 --retry-connrefused -fsS http://localhost:3000/ > /dev/null
           curl -fsS http://localhost:3000/chat > /dev/null
+          curl -fsS http://localhost:3000/health > /dev/null
           curl -fsS http://localhost:3000/styles.css > /dev/null
           curl -fsS http://localhost:3000/theme.js > /dev/null
           curl -fsS http://localhost:3000/highlight.js > /dev/null
           curl -fsS http://localhost:3000/api/config > /dev/null
           curl -fsS http://localhost:3000/api/conversations > /dev/null
+
+          # Validar endpoints Nivel 2 contra el simulador (adjunto, chat SSE con citas, feedback, sugerencias y voz)
+          UPLOAD_JSON=$(curl -fsS -X POST http://localhost:3000/api/files/upload \
+            -H "Content-Type: text/plain" \
+            -H "X-File-Name: nota.txt" \
+            --data-binary "Documento de prueba")
+          FILE_ID=$(node -e 'console.log(JSON.parse(process.argv[1]).id)' "$UPLOAD_JSON")
+          curl -fsS -N -X POST http://localhost:3000/api/chat \
+            -H "Content-Type: application/json" \
+            -d "{\"query\":\"razona sobre ética\",\"inputs\":{\"enfoque\":\"Marco Legal\"},\"files\":[{\"type\":\"document\",\"transfer_method\":\"local_file\",\"upload_file_id\":\"$FILE_ID\"}]}" > /tmp/ci_sse.txt
+          MSG_ID=$(node -e '
+            const lines = require("node:fs").readFileSync("/tmp/ci_sse.txt", "utf8").split("\n");
+            let id = "";
+            for (const l of lines) {
+              if (!l.startsWith("data:")) continue;
+              const ev = JSON.parse(l.slice(5).trim());
+              if (ev.event === "message_end" && ev.metadata?.retriever_resources?.length) id = ev.message_id;
+            }
+            if (!id) process.exit(1);
+            console.log(id);
+          ')
+          curl -fsS -X POST "http://localhost:3000/api/messages/$MSG_ID/feedbacks" \
+            -H "Content-Type: application/json" \
+            -d '{"rating":"like"}' > /dev/null
+          curl -fsS "http://localhost:3000/api/messages/$MSG_ID/suggested" > /dev/null
+          curl -fsS -X POST http://localhost:3000/api/audio-to-text \
+            -H "Content-Type: audio/webm" \
+            -H "X-File-Name: voz.webm" \
+            --data-binary "audio-mock" > /dev/null
+          curl -fsS -X POST http://localhost:3000/api/text-to-speech \
+            -H "Content-Type: application/json" \
+            -d "{\"message_id\":\"$MSG_ID\",\"text\":\"Prueba\"}" > /dev/null
+          rm -f /tmp/ci_sse.txt
 
           # Validar que la API Key nunca se filtre al navegador
           if curl -fsS http://localhost:3000/chat | grep -q "test-ci-key"; then
