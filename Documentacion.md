@@ -6,7 +6,7 @@
 
 ## 1. Finalidad y enfoque del bot
 
-**Lumi** es un asistente conversacional con inteligencia artificial conectado a **Dify**, orientado principalmente al análisis y resolución de **dilemas éticos**, criterios de **deontología periodística** y consultas sobre **marcos legales**.
+**Lumi** es un asistente conversacional con inteligencia artificial conectado a **Dify**, diseñado específicamente para **analizar, explicar y resolver consultas sobre dilemas éticos vinculados con la inteligencia artificial, el periodismo y la comunicación** (criterios deontológicos, responsabilidad informativa y marcos normativos asociados).
 
 El objetivo de contar con un frontal propio (en lugar de embeber la WebApp estándar de Dify mediante `iframe`) es:
 1. **Proteger la `DIFY_API_KEY`:** todas las peticiones a Dify pasan por un servidor proxy en Node.js; el navegador nunca conoce la clave.
@@ -67,7 +67,8 @@ El objetivo de contar con un frontal propio (en lugar de embeber la WebApp está
 - **Valoración de respuestas (👍 / 👎):** proxy a `POST /messages/:id/feedbacks` para registrar retroalimentación directamente en Dify.
 - **Preguntas sugeridas de seguimiento:** consulta automática a `GET /messages/:id/suggested` al finalizar una respuesta cuando `suggested_questions_after_answer` está habilitado.
 - **Entrada y salida de voz:** soporte para dictado (`POST /api/audio-to-text`) y lectura en voz alta (`POST /api/text-to-speech`) cuando la app de Dify los habilita.
-- **Simulador actualizado (`tools/mock-dify.js`):** escenarios de dilemas éticos, periodismo y marco legal con citas RAG simuladas.
+- **Contextualización y alcance explícito (`/` y `/chat`):** portada con sección de *Alcance y propósito* (qué consultas cubre y qué queda fuera de alcance), cabecera e inicio del chat con etiquetas temáticas, modal informativo **Alcance** (`#btnScope`) y textos guía alineados con ética en IA, periodismo y comunicación.
+- **Simulador actualizado (`tools/mock-dify.js`):** escenarios de dilemas éticos vinculados con IA, periodismo y comunicación con citas RAG simuladas.
 
 ---
 

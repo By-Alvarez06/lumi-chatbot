@@ -84,11 +84,11 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && p === '/parameters') {
     return json(res, 200, {
       opening_statement:
-        'Hola, soy Lumi (simulador). Te ayudo a analizar dilemas éticos, criterios deontológicos de periodismo y marcos legales.',
+        'Hola, soy Lumi (simulador). Estoy diseñado para analizar, explicar y resolver consultas sobre dilemas éticos vinculados con la inteligencia artificial, el periodismo y la comunicación.',
       suggested_questions: [
+        '¿Es ético ilustrar una noticia real con una imagen generada por inteligencia artificial?',
         '¿Qué criterios éticos aplican al publicar una filtración de interés público?',
-        '¿Cómo ponderar el derecho a la información frente a la privacidad?',
-        'Muéstrame una tabla comparativa de principios éticos',
+        '¿Cómo ponderar el derecho a la información frente a la privacidad y los sesgos algorítmicos?',
       ],
       suggested_questions_after_answer: { enabled: true },
       speech_to_text: { enabled: true },
