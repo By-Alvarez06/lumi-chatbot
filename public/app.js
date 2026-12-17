@@ -21,6 +21,7 @@ const els = {
   btnNew: $('#btnNew'),
   btnMenu: $('#btnMenu'),
   btnToggleSidebar: $('#btnToggleSidebar'),
+  btnScope: $('#btnScope'),
   btnContext: $('#btnContext'),
   btnCloseContext: $('#btnCloseContext'),
   contextPanel: $('#contextPanel'),
@@ -237,7 +238,9 @@ function openModal({ mode, title, message = '', initialValue = '', confirmText =
     }
 
     const isRename = mode === 'rename';
+    const isInfo = mode === 'info';
     els.modalInputWrap.hidden = !isRename;
+    els.modalCancel.hidden = isInfo;
     if (isRename) {
       els.modalInput.value = initialValue;
     }
@@ -248,6 +251,7 @@ function openModal({ mode, title, message = '', initialValue = '', confirmText =
 
     const cleanup = (result) => {
       els.modalBackdrop.hidden = true;
+      els.modalCancel.hidden = false;
       els.modalCancel.removeEventListener('click', onCancel);
       els.modalConfirm.removeEventListener('click', onConfirm);
       els.modalBackdrop.removeEventListener('click', onBackdrop);
@@ -1503,13 +1507,45 @@ const SUGGESTION_ICONS = [
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>',
 ];
 
+const DEFAULT_SUGGESTIONS = [
+  '¿Es ético usar imágenes generadas por IA para ilustrar noticias reales?',
+  '¿Cómo proteger una fuente confidencial cuando hay presión legal?',
+  '¿Qué riesgos de sesgo y desinformación implica automatizar noticias con IA?',
+];
+
+function renderSuggestions(questions) {
+  els.suggestions.innerHTML = '';
+  const list = Array.isArray(questions) && questions.length ? questions : DEFAULT_SUGGESTIONS;
+  list.forEach((q, idx) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'suggestion-card';
+
+    const icon = document.createElement('span');
+    icon.className = 'suggestion-icon';
+    icon.innerHTML = SUGGESTION_ICONS[idx % SUGGESTION_ICONS.length];
+
+    const title = document.createElement('span');
+    title.className = 'suggestion-title';
+    title.textContent = q;
+
+    const cta = document.createElement('span');
+    cta.className = 'suggestion-cta';
+    cta.textContent = 'Analizar caso →';
+
+    card.append(icon, title, cta);
+    card.onclick = () => send(q);
+    els.suggestions.appendChild(card);
+  });
+}
+
 async function loadConfig() {
   try {
     const cfg = await api('/api/config');
     if (cfg.title) {
       state.appTitle = cfg.title;
       els.title.textContent = cfg.title;
-      document.title = cfg.title;
+      document.title = `${cfg.title} · Ética en IA, Periodismo y Comunicación`;
     }
     if (cfg.opening_statement) els.welcome.textContent = cfg.opening_statement;
 
@@ -1538,32 +1574,24 @@ async function loadConfig() {
       els.btnMic.hidden = !(state.config.speechToText && canRecord);
     }
 
-    els.suggestions.innerHTML = '';
-    const questions = cfg.suggested_questions || [];
-    questions.forEach((q, idx) => {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'suggestion-card';
-
-      const icon = document.createElement('span');
-      icon.className = 'suggestion-icon';
-      icon.innerHTML = SUGGESTION_ICONS[idx % SUGGESTION_ICONS.length];
-
-      const title = document.createElement('span');
-      title.className = 'suggestion-title';
-      title.textContent = q;
-
-      const cta = document.createElement('span');
-      cta.className = 'suggestion-cta';
-      cta.textContent = 'Preguntar →';
-
-      card.append(icon, title, cta);
-      card.onclick = () => send(q);
-      els.suggestions.appendChild(card);
-    });
+    renderSuggestions(cfg.suggested_questions);
   } catch (err) {
     console.warn('No se pudo cargar la configuración:', err.message);
+    renderSuggestions([]);
   }
+}
+
+if (els.btnScope) {
+  els.btnScope.onclick = () =>
+    openModal({
+      mode: 'info',
+      title: `Alcance y propósito de ${state.appTitle}`,
+      message:
+        `${state.appTitle} es un asistente especializado diseñado para analizar, explicar y resolver consultas sobre dilemas éticos vinculados con la inteligencia artificial, el periodismo y la comunicación.\n\n` +
+        '• En alcance: dilemas sobre uso de IA en medios, deontología periodística, veracidad, fuentes, sesgos algorítmicos, desinformación, autoría y marcos normativos.\n\n' +
+        '• Fuera de alcance: consultas generalistas ajenas a estas áreas, tareas técnicas genéricas o asesoramiento legal vinculante.',
+      confirmText: 'Entendido',
+    });
 }
 
 els.composer.addEventListener('submit', (e) => {

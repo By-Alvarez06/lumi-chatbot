@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>%APP_TITLE%</title>
+  <title>%APP_TITLE% · Ética en IA, Periodismo y Comunicación</title>
   <link rel="icon" href="/logo.svg" type="image/svg+xml" />
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/styles.css" />
@@ -70,13 +70,24 @@
           <a class="brand" href="/" title="Ir al inicio">
             <img src="/logo.svg" alt="" width="30" height="30" />
             <div class="brand-text">
-              <h1 id="title">%APP_TITLE%</h1>
-              <span class="online-badge"><i></i> En línea</span>
+              <div class="brand-title-row">
+                <h1 id="title">%APP_TITLE%</h1>
+                <span class="online-badge"><i></i> En línea</span>
+              </div>
+              <span class="brand-subtitle">Ética en IA · Periodismo · Comunicación</span>
             </div>
           </a>
         </div>
 
         <div class="topbar-actions">
+          <button class="scope-info-btn" id="btnScope" type="button" aria-label="Ver alcance y propósito de %APP_TITLE%" title="Ver alcance y propósito">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 16v-4"/>
+              <path d="M12 8h.01"/>
+            </svg>
+            <span>Alcance</span>
+          </button>
           <button class="context-toggle-btn" id="btnContext" type="button" hidden aria-expanded="false" aria-controls="contextPanel" title="Configurar contexto de la consulta">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 6h16M7 12h10M10 18h4"/>
@@ -100,9 +111,21 @@
           <div class="empty-logo-wrap">
             <img class="empty-logo" src="/logo.svg" alt="" width="64" height="64" />
           </div>
+          <span class="empty-badge">Asistente especializado · No de propósito general</span>
           <h2 class="empty-title">Hola, soy <span class="grad">%APP_TITLE%</span></h2>
-          <p class="empty-text" id="welcome">¿En qué puedo ayudarte hoy?</p>
+          <p class="empty-scope">
+            Diseñado para analizar, explicar y resolver consultas sobre
+            <strong>dilemas éticos vinculados con la inteligencia artificial, el periodismo y la comunicación</strong>.
+          </p>
+          <div class="scope-chips" aria-label="Áreas cubiertas">
+            <span class="scope-chip">Ética de la IA</span>
+            <span class="scope-chip">Periodismo</span>
+            <span class="scope-chip">Comunicación</span>
+            <span class="scope-chip">Deontología y normativa</span>
+          </div>
+          <p class="empty-text" id="welcome">Plantea un caso, duda conceptual o dilema ético para analizarlo paso a paso.</p>
           <div class="suggestions" id="suggestions"></div>
+          <p class="empty-disclaimer">Las consultas ajenas a ética, inteligencia artificial, periodismo o comunicación quedan fuera del alcance de %APP_TITLE%.</p>
         </div>
       </section>
 
@@ -115,7 +138,7 @@
               <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
             </svg>
           </button>
-          <textarea id="input" rows="1" placeholder="Escribe un mensaje a %APP_TITLE%…" aria-label="Mensaje"></textarea>
+          <textarea id="input" rows="1" placeholder="Plantea un dilema ético sobre IA, periodismo o comunicación…" aria-label="Mensaje"></textarea>
           <button class="composer-icon-btn" id="btnMic" type="button" hidden aria-label="Dictar por voz" title="Dictar por voz">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
@@ -125,7 +148,7 @@
           </button>
           <button class="send-btn" id="btnSend" type="submit" aria-label="Enviar">➤</button>
         </form>
-        <p class="hint">Enter para enviar · Shift + Enter para salto de línea · Verifica siempre las fuentes legales y periodísticas</p>
+        <p class="hint">Enter para enviar · Shift + Enter para salto de línea · Especializado en ética, IA, periodismo y comunicación</p>
       </div>
     </main>
   </div>
