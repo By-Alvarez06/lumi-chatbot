@@ -77,9 +77,23 @@
         </div>
 
         <div class="topbar-actions">
+          <button class="context-toggle-btn" id="btnContext" type="button" hidden aria-expanded="false" aria-controls="contextPanel" title="Configurar contexto de la consulta">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6h16M7 12h10M10 18h4"/>
+            </svg>
+            <span>Contexto</span>
+          </button>
           <button class="icon-btn theme-btn" id="btnTheme" type="button" aria-label="Cambiar tema" title="Cambiar tema"></button>
         </div>
       </header>
+
+      <section class="context-panel" id="contextPanel" hidden aria-label="Contexto del análisis">
+        <div class="context-panel-head">
+          <span class="context-panel-title">Parámetros del análisis</span>
+          <button class="icon-btn" id="btnCloseContext" type="button" aria-label="Cerrar panel de contexto" title="Cerrar">✕</button>
+        </div>
+        <div class="context-grid" id="contextFields"></div>
+      </section>
 
       <section class="messages" id="messages" aria-live="polite">
         <div class="empty" id="empty">
@@ -93,11 +107,25 @@
       </section>
 
       <div class="composer-wrap">
+        <div class="attachments-bar" id="attachmentsBar" hidden aria-label="Archivos adjuntos"></div>
         <form class="composer" id="composer">
+          <input type="file" id="fileInput" hidden multiple />
+          <button class="composer-icon-btn" id="btnAttach" type="button" hidden aria-label="Adjuntar documento o imagen" title="Adjuntar documento o imagen">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+            </svg>
+          </button>
           <textarea id="input" rows="1" placeholder="Escribe un mensaje a %APP_TITLE%…" aria-label="Mensaje"></textarea>
+          <button class="composer-icon-btn" id="btnMic" type="button" hidden aria-label="Dictar por voz" title="Dictar por voz">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+          </button>
           <button class="send-btn" id="btnSend" type="submit" aria-label="Enviar">➤</button>
         </form>
-        <p class="hint">Enter para enviar · Shift + Enter para salto de línea</p>
+        <p class="hint">Enter para enviar · Shift + Enter para salto de línea · Verifica siempre las fuentes legales y periodísticas</p>
       </div>
     </main>
   </div>
